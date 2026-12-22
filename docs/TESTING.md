@@ -56,11 +56,43 @@ PostgreSQL tests cover building CRUD/archive/filtering, positive-number and year
 
 ## Milestone 4 — Consumption ingestion
 
-PostgreSQL tests cover preview non-persistence, valid commit, duplicates and repeated commit behavior. Additional upload, malformed timestamp/unit, negative value, cross-tenant, role and rollback cases should run before acceptance.
-Acceptance verification status: **OPEN**. Expanded PostgreSQL coverage now executes malformed/missing/empty CSV, unsupported values/types/units, exact file and row boundaries, tenant/role, replay, partial acknowledgement and duplicate constraints. Frontend focused Vitest coverage remains limited to the template/application shell rather than isolated import preview/error/empty/history states.
+Acceptance verification status: **ACCEPTED** (including Milestone 4.2 frontend acceptance).
 
-Milestone 4 frontend verification update:
+### Backend verification (PostgreSQL)
 
-- Vitest now executes file-type, empty-file and 5 MiB client-side validation, plus import-history loading coverage.
-- Playwright executes a real-backend preview/commit import journey.
-- Remaining focused coverage: preview valid/invalid/duplicate/empty states, commit success/failure/repeat, API error states, role matrix in the interface, and isolated import-history success/error/organization-isolation states.
+- `tests/test_ingestion_postgres.py` covers:
+  - Preview non-persistence, valid/invalid/duplicate row classification, empty CSV, missing headers, malformed CSV, unsupported metric types/values/units, negative values, and exact file-size (5 MiB) and row-count (5,000 rows) boundaries.
+  - Commit workflow: partial-import invalid-row acknowledgement (`409` without acknowledgement, commit with acknowledgement), idempotent repeated commits, concurrent commits, database duplicate unique-constraint rejection, and failure rollback handling (`FAILED` status).
+  - Authorization matrix (`ADMINISTRATOR`, `BUILDING_MANAGER`, `ANALYST`, `VIEWER`): preview/commit permitted for `ADMINISTRATOR` and `BUILDING_MANAGER`; denied (`403`) for `ANALYST` and `VIEWER`.
+  - Cross-tenant denial (`404` when referencing another organization's building), organization-isolated import history, and OpenAPI contract coverage.
+
+### Frontend acceptance verification (Milestone 4.2)
+
+- **CSV preview** (`frontend/src/App.test.tsx`): valid, invalid, duplicate, empty preview (including empty-table message and hidden `Confirm import` button), preview loading state (`Generating preview...`, stale preview cleared), and API failures (JSON `detail` and non-JSON `502` fallback).
+- **Commit workflow** (`frontend/src/App.test.tsx` + Playwright): inline `role="status"` success confirmation (replacing blocking `window.alert`), commit failure (`role="alert"`), repeated-submission prevention (`busyAction` + `submittingRef` guard, preview cleared after commit), and partial-import invalid-row acknowledgement sending `{ acknowledge_invalid_rows: true }`.
+- **Authorization matrix** (`frontend/src/App.test.tsx`): verifies all four roles (`ADMINISTRATOR`, `BUILDING_MANAGER`, `ANALYST`, `VIEWER`) — upload/preview controls shown and restriction hidden for `ADMINISTRATOR` and `BUILDING_MANAGER`; restriction shown and upload/preview controls hidden for `ANALYST` and `VIEWER`.
+- **Import history & organization isolation** (`frontend/src/App.test.tsx`): success, error (isolated from commit success), empty state (`No imports yet.` / pre-selection prompt), loading (`Loading import history...`), state reset on organization switch, and cancellation guard preventing stale cross-organization responses from overwriting the active organization.
+- **Upload failure states** (`frontend/src/App.test.tsx`): unsupported non-CSV file, empty file, file exceeding 5 MiB, and preview upload/API failure.
+- **Real-backend E2E** (`frontend/e2e/auth.spec.ts`): administrator previews and commits a consumption CSV against the live Docker Compose backend and PostgreSQL database.
+
+### Final verification commands and results
+
+```powershell
+# Backend (from backend/)
+$env:TEST_DATABASE_URL="postgresql+psycopg://nectivra:change-me@localhost:55432/nectivra_atlas"
+.venv\Scripts\python.exe -m pytest -v     # 17 passed, 1 warning (23.28s)
+.venv\Scripts\python.exe -m ruff check .  # All checks passed
+.venv\Scripts\python.exe -m mypy app      # Success: no issues found in 20 source files
+
+# Frontend (from frontend/)
+npm test                                  # 12 passed (12) (3.07s)
+npm run lint                              # Passed
+npm run typecheck                         # Passed
+npm run build                             # Passed (dist/assets/index-BNYwSf3b.js 209.05 kB)
+npx playwright test                       # 11 passed (20.7s)
+
+# Infrastructure
+docker compose ps                         # postgres (healthy), backend (healthy), frontend (up)
+curl.exe http://localhost:8000/health           # {"status":"ok"} [200]
+curl.exe http://localhost:8000/health/database  # {"status":"ok"} [200]
+```

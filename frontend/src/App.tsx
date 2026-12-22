@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom";
 import { AtlasLogo, Button, Field, Input, PageHeader } from "./components/ui";
 
@@ -234,30 +234,77 @@ export function Imports({ accessToken }: { accessToken: string }) {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [busyAction, setBusyAction] = useState<"" | "preview" | "commit">("");
   const [acknowledgeInvalid, setAcknowledgeInvalid] = useState(false);
+  const submittingRef = useRef(false);
+  const busy = busyAction !== "";
 
   useEffect(() => {
-    void api("/api/v1/organizations", accessToken).then(setOrganizations).catch((cause) => setError(String(cause)));
+    let active = true;
+    void api("/api/v1/organizations", accessToken)
+      .then((items) => {
+        if (active) setOrganizations(items);
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : String(cause));
+      });
+    return () => {
+      active = false;
+    };
   }, [accessToken]);
 
   useEffect(() => {
-    if (!organizationId) return;
-    setPreview(null);
+    let active = true;
+    setRole("");
+    setBuildings([]);
     setBuildingId("");
-    void api(`/api/v1/organizations/${organizationId}`, accessToken).then((details) => setRole(details.role)).catch((cause) => setError(String(cause)));
-    void api(`/api/v1/organizations/${organizationId}/buildings?page_size=100`, accessToken).then((page) => setBuildings(page.items)).catch((cause) => setError(String(cause)));
-    setHistoryLoading(true);
+    setFile(null);
+    setPreview(null);
+    setHistory([]);
     setHistoryError("");
+    setError("");
+    setStatusMessage("");
+    setAcknowledgeInvalid(false);
+    if (!organizationId) {
+      setHistoryLoading(false);
+      return;
+    }
+    void api(`/api/v1/organizations/${organizationId}`, accessToken)
+      .then((details) => {
+        if (active) setRole(details.role);
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : String(cause));
+      });
+    void api(`/api/v1/organizations/${organizationId}/buildings?page_size=100`, accessToken)
+      .then((page) => {
+        if (active) setBuildings(page.items);
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : String(cause));
+      });
+    setHistoryLoading(true);
     void api(`/api/v1/organizations/${organizationId}/imports`, accessToken)
-      .then(setHistory)
-      .catch((cause) => setHistoryError(cause instanceof Error ? cause.message : "Unable to load history"))
-      .finally(() => setHistoryLoading(false));
+      .then((items) => {
+        if (active) setHistory(items);
+      })
+      .catch((cause) => {
+        if (active) setHistoryError(cause instanceof Error ? cause.message : "Unable to load history");
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [accessToken, organizationId]);
 
   function selectFile(selected: File | undefined) {
     setError("");
+    setStatusMessage("");
     setPreview(null);
+    setAcknowledgeInvalid(false);
     if (!selected) {
       setFile(null);
       return;
@@ -282,9 +329,12 @@ export function Imports({ accessToken }: { accessToken: string }) {
 
   async function uploadPreview(event: FormEvent) {
     event.preventDefault();
-    if (!file || !buildingId) return;
-    setBusy(true);
+    if (!file || !buildingId || submittingRef.current) return;
+    submittingRef.current = true;
+    setBusyAction("preview");
     setError("");
+    setStatusMessage("");
+    setPreview(null);
     const form = new FormData();
     form.set("building_id", buildingId);
     form.set("file", file);
@@ -298,37 +348,51 @@ export function Imports({ accessToken }: { accessToken: string }) {
         },
         body: form,
       });
-      const body = await response.json();
+      const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Preview failed");
       setAcknowledgeInvalid(false);
       setPreview(body);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Preview failed");
     } finally {
-      setBusy(false);
+      submittingRef.current = false;
+      setBusyAction("");
     }
   }
 
   async function commitPreview() {
-    if (!preview) return;
-    setBusy(true);
+    if (!preview || submittingRef.current) return;
+    submittingRef.current = true;
+    setBusyAction("commit");
+    setError("");
+    setStatusMessage("");
     try {
       const summary = await api(`/api/v1/organizations/${organizationId}/imports/${preview.import_id}/commit`, accessToken, {
         method: "POST",
         body: JSON.stringify({ acknowledge_invalid_rows: acknowledgeInvalid }),
       });
       setPreview(null);
-      setHistory(await api(`/api/v1/organizations/${organizationId}/imports`, accessToken));
-      setError("");
-      alert(`Imported ${summary.imported_count} readings`);
+      setAcknowledgeInvalid(false);
+      setStatusMessage(`Imported ${summary.imported_count} readings.`);
+      setHistoryLoading(true);
+      setHistoryError("");
+      try {
+        setHistory(await api(`/api/v1/organizations/${organizationId}/imports`, accessToken));
+      } catch (cause) {
+        setHistoryError(cause instanceof Error ? cause.message : "Unable to load history");
+      } finally {
+        setHistoryLoading(false);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Commit failed");
     } finally {
-      setBusy(false);
+      submittingRef.current = false;
+      setBusyAction("");
     }
   }
 
   const canImport = role === "ADMINISTRATOR" || role === "BUILDING_MANAGER";
+  const showRestricted = Boolean(organizationId && role && !canImport);
   return (
     <section>
       <h2>Consumption imports</h2>
@@ -336,11 +400,14 @@ export function Imports({ accessToken }: { accessToken: string }) {
       {organizationId && <label>Building <select aria-label="Import building" value={buildingId} onChange={(event) => setBuildingId(event.target.value)}><option value="">Select building</option>{buildings.map((building) => <option key={building.id} value={building.id}>{building.name}</option>)}</select></label>}
       {organizationId && <a href="/consumption-template.csv" download>Download CSV template</a>}
       {error && <p role="alert">{error}</p>}
-      {!canImport && organizationId && <p>Only Administrators and Building Managers can import.</p>}
+      {statusMessage && <p role="status">{statusMessage}</p>}
+      {showRestricted && <p>Only Administrators and Building Managers can import.</p>}
       {canImport && <form onSubmit={uploadPreview}><input aria-label="Consumption CSV" type="file" accept=".csv,text/csv" onChange={(event) => selectFile(event.target.files?.[0])} /><button disabled={busy || !file || !buildingId}>Preview import</button></form>}
-      {preview && <section><h3>Import preview</h3><p>{preview.total_rows} rows: {preview.valid_rows} valid, {preview.invalid_rows} invalid, {preview.duplicate_rows} duplicate</p><table><thead><tr><th>Row</th><th>Data</th><th>Status</th></tr></thead><tbody>{preview.rows.map((row: any) => <tr key={row.row_number}><td>{row.row_number}</td><td>{Object.values(row.raw).join(", ")}</td><td>{row.valid ? "Valid" : row.errors.join("; ") || "Duplicate"}</td></tr>)}</tbody></table>{preview.invalid_rows > 0 && <label><input type="checkbox" checked={acknowledgeInvalid} onChange={(event) => setAcknowledgeInvalid(event.target.checked)} /> Acknowledge invalid rows and import valid rows only</label>}{preview.can_commit && <button onClick={() => void commitPreview()} disabled={busy || (preview.invalid_rows > 0 && !acknowledgeInvalid)}>Confirm import</button>}</section>}
+      {busyAction === "preview" && <p role="status">Generating preview...</p>}
+      {busyAction === "commit" && <p role="status">Importing readings...</p>}
+      {preview && <section><h3>Import preview</h3><p>{preview.total_rows} rows: {preview.valid_rows} valid, {preview.invalid_rows} invalid, {preview.duplicate_rows} duplicate</p>{preview.rows.length === 0 ? <p>No data rows found in this CSV.</p> : <table><thead><tr><th>Row</th><th>Data</th><th>Status</th></tr></thead><tbody>{preview.rows.map((row: any) => <tr key={row.row_number}><td>{row.row_number}</td><td>{Object.values(row.raw).join(", ")}</td><td>{row.valid ? "Valid" : row.errors.join("; ") || "Duplicate"}</td></tr>)}</tbody></table>}{preview.invalid_rows > 0 && <label><input type="checkbox" checked={acknowledgeInvalid} onChange={(event) => setAcknowledgeInvalid(event.target.checked)} /> Acknowledge invalid rows and import valid rows only</label>}{preview.can_commit && <button onClick={() => void commitPreview()} disabled={busy || (preview.invalid_rows > 0 && !acknowledgeInvalid)}>Confirm import</button>}</section>}
       <h3>Import history</h3>
-      {historyLoading ? <p>Loading import history...</p> : historyError ? <p role="alert">{historyError}</p> : history.length === 0 ? <p>No imports yet.</p> : <ul>{history.map((item) => <li key={item.id}>{item.filename} — {item.status} — {item.imported_count} imported</li>)}</ul>}
+      {!organizationId ? <p>Select an organization to view import history.</p> : historyLoading ? <p>Loading import history...</p> : historyError ? <p role="alert">{historyError}</p> : history.length === 0 ? <p>No imports yet.</p> : <ul>{history.map((item) => <li key={item.id}>{item.filename} — {item.status} — {item.imported_count} imported</li>)}</ul>}
     </section>
   );
 }
