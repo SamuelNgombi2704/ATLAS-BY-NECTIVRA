@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { AtlasLogo, Button, Field, Input } from "./components/ui";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
@@ -68,6 +69,7 @@ function Shell() {
 function Login({ setAccessToken, setUser }: { setAccessToken: (token: string) => void; setUser: (user: any) => void }) {
   const navigate = useNavigate();
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -80,12 +82,49 @@ function Login({ setAccessToken, setUser }: { setAccessToken: (token: string) =>
       setError(cause instanceof Error ? cause.message : "Login failed");
     }
   }
-  return <main><h1>Nectivra Atlas</h1><h2>Sign in</h2><form onSubmit={submit}><input name="email" type="email" aria-label="Email" required /><input name="password" type="password" aria-label="Password" required /><button>Sign in</button></form>{error && <p role="alert">{error}</p>}<NavLink to="/register">Register</NavLink></main>;
+  return (
+    <main className="auth-page">
+      <section className="auth-story" aria-label="Nectivra Atlas">
+        <AtlasLogo />
+        <div className="auth-story-copy">
+          <p className="auth-kicker">Energy intelligence for buildings</p>
+          <h2>Turn operational data into confident decisions.</h2>
+          <p>Monitor consumption, surface inefficiencies and coordinate action across every building in your portfolio.</p>
+        </div>
+        <p className="auth-story-note">Built for property teams, operators and energy consultants.</p>
+      </section>
+      <section className="auth-panel">
+        <div className="auth-mobile-brand"><AtlasLogo /></div>
+        <div className="auth-card">
+          <p className="auth-eyebrow">Welcome back</p>
+          <h1>Sign in</h1>
+          <p className="auth-subtitle">Continue to your Atlas organization workspace.</p>
+          <form onSubmit={submit}>
+            <Field label="Work email">
+              <Input name="email" type="email" aria-label="Email" placeholder="name@company.com" required />
+            </Field>
+            <Field label="Password">
+              <div className="password-field">
+                <Input name="password" type={showPassword ? "text" : "password"} aria-label="Password" placeholder="Enter your password" required />
+                <button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </Field>
+            {error && <p role="alert" className="auth-error">{error}</p>}
+            <Button type="submit">Sign in</Button>
+          </form>
+          <p className="auth-switch">New to Atlas? <NavLink to="/register">Create an account</NavLink></p>
+        </div>
+      </section>
+    </main>
+  );
 }
 
 function Register({ setAccessToken, setUser }: { setAccessToken: (token: string) => void; setUser: (user: any) => void }) {
   const navigate = useNavigate();
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -100,17 +139,90 @@ function Register({ setAccessToken, setUser }: { setAccessToken: (token: string)
       setError(cause instanceof Error ? cause.message : "Registration failed");
     }
   }
-  return <main><h1>Nectivra Atlas</h1><h2>Register</h2><form onSubmit={submit}><input name="email" type="email" aria-label="Email" required /><input name="password" type="password" aria-label="Password" minLength={12} required /><input name="first_name" aria-label="First name" required /><input name="last_name" aria-label="Last name" required /><button>Create account</button></form>{error && <p role="alert">{error}</p>}<NavLink to="/login">Sign in</NavLink></main>;
+  return (
+    <main className="auth-page">
+      <section className="auth-story" aria-label="Nectivra Atlas">
+        <AtlasLogo />
+        <div className="auth-story-copy">
+          <p className="auth-kicker">Energy intelligence for buildings</p>
+          <h2>One clear view of portfolio performance.</h2>
+          <p>Bring consumption, buildings and operational insight into a single reliable workspace.</p>
+        </div>
+        <p className="auth-story-note">Designed for practical, measurable action.</p>
+      </section>
+      <section className="auth-panel">
+        <div className="auth-mobile-brand"><AtlasLogo /></div>
+        <div className="auth-card auth-card-register">
+          <p className="auth-eyebrow">Get started</p>
+          <h1>Register</h1>
+          <p className="auth-subtitle">Create your Atlas identity and organization workspace.</p>
+          <form onSubmit={submit}>
+            <div className="auth-name-grid">
+              <Field label="First name"><Input name="first_name" aria-label="First name" placeholder="Sam" required /></Field>
+              <Field label="Last name"><Input name="last_name" aria-label="Last name" placeholder="Ngombi" required /></Field>
+            </div>
+            <Field label="Work email"><Input name="email" type="email" aria-label="Email" placeholder="name@company.com" required /></Field>
+            <Field label="Password" hint="Use at least 12 characters">
+              <div className="password-field">
+                <Input name="password" type={showPassword ? "text" : "password"} aria-label="Password" minLength={12} placeholder="Create a secure password" required />
+                <button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </Field>
+            {error && <p role="alert" className="auth-error">{error}</p>}
+            <Button type="submit">Create account</Button>
+          </form>
+          <p className="auth-switch">Already have an account? <NavLink to="/login">Sign in</NavLink></p>
+        </div>
+      </section>
+    </main>
+  );
 }
 
 function Protected({ accessToken, user, setAccessToken, setUser }: { accessToken: string; user: any; setAccessToken: (token: string | null) => void; setUser: (user: any) => void }) {
   async function logout() {
     try { await api("/api/v1/auth/logout", accessToken, { method: "POST" }); } finally { setAccessToken(null); setUser(null); }
   }
-  return <main><h1>Nectivra Atlas</h1><nav><NavLink to="/organizations">Organizations</NavLink> <NavLink to="/buildings">Buildings</NavLink> <NavLink to="/imports">Imports</NavLink> <NavLink to="/profile">Profile</NavLink></nav>{user && <p>{user.first_name} {user.last_name}</p>}<button onClick={() => void logout()}>Logout</button><Routes><Route path="/organizations/*" element={<Organizations accessToken={accessToken} />} /><Route path="/buildings/*" element={<Buildings accessToken={accessToken} />} /><Route path="/imports/*" element={<Imports accessToken={accessToken} />} /><Route path="/profile" element={<Profile user={user} />} /></Routes></main>;
+  return (
+    <div className="app-shell">
+      <aside className="app-sidebar">
+        <div className="app-sidebar-brand"><AtlasLogo compact={false} /></div>
+        <nav className="app-nav" aria-label="Primary navigation">
+          <NavLink to="/organizations" className="app-nav-item"><span aria-hidden="true">◎</span>Overview</NavLink>
+          <NavLink to="/buildings" className="app-nav-item"><span aria-hidden="true">▦</span>Buildings</NavLink>
+          <NavLink to="/imports" className="app-nav-item"><span aria-hidden="true">↥</span>Consumption / Imports</NavLink>
+          <span className="app-nav-item app-nav-disabled" aria-disabled="true"><span aria-hidden="true">⌁</span>Analytics <small>Upcoming</small></span>
+          <NavLink to="/organizations" className="app-nav-item"><span aria-hidden="true">⚙</span>Settings</NavLink>
+        </nav>
+        <div className="app-sidebar-account">
+          <div className="app-avatar">{user?.first_name?.[0]}{user?.last_name?.[0]}</div>
+          <div><strong>{user?.first_name} {user?.last_name}</strong><span>{user?.email}</span></div>
+          <button type="button" onClick={() => void logout()} aria-label="Logout">↗</button>
+        </div>
+      </aside>
+      <div className="app-workspace">
+        <header className="app-topbar">
+          <div className="app-mobile-brand"><AtlasLogo /></div>
+          <div className="app-breadcrumb">Workspace <span>/</span> <strong>Atlas</strong></div>
+          <button type="button" className="app-org-select" aria-label="Active organization">Organization <strong>Active</strong></button>
+          <div className="app-topbar-profile">{user?.first_name?.[0]}{user?.last_name?.[0]}</div>
+        </header>
+        <main className="app-main">
+          <Routes>
+            <Route path="/organizations/*" element={<Organizations accessToken={accessToken} />} />
+            <Route path="/buildings/*" element={<Buildings accessToken={accessToken} />} />
+            <Route path="/imports/*" element={<Imports accessToken={accessToken} />} />
+            <Route path="/profile" element={<Profile user={user} />} />
+            <Route path="/" element={<Navigate to="/organizations" replace />} />
+          </Routes>
+        </main>
+      </div>
+    </div>
+  );
 }
 
-function Imports({ accessToken }: { accessToken: string }) {
+export function Imports({ accessToken }: { accessToken: string }) {
   const [organizations, setOrganizations] = useState<any[]>([]);
   const [organizationId, setOrganizationId] = useState("");
   const [role, setRole] = useState("");
@@ -121,6 +233,7 @@ function Imports({ accessToken }: { accessToken: string }) {
   const [history, setHistory] = useState<any[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [acknowledgeInvalid, setAcknowledgeInvalid] = useState(false);
 
   useEffect(() => {
     void api("/api/v1/organizations", accessToken).then(setOrganizations).catch((cause) => setError(String(cause)));
@@ -155,6 +268,7 @@ function Imports({ accessToken }: { accessToken: string }) {
       });
       const body = await response.json();
       if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Preview failed");
+      setAcknowledgeInvalid(false);
       setPreview(body);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Preview failed");
@@ -167,7 +281,10 @@ function Imports({ accessToken }: { accessToken: string }) {
     if (!preview) return;
     setBusy(true);
     try {
-      const summary = await api(`/api/v1/organizations/${organizationId}/imports/${preview.import_id}/commit`, accessToken, { method: "POST" });
+      const summary = await api(`/api/v1/organizations/${organizationId}/imports/${preview.import_id}/commit`, accessToken, {
+        method: "POST",
+        body: JSON.stringify({ acknowledge_invalid_rows: acknowledgeInvalid }),
+      });
       setPreview(null);
       setHistory(await api(`/api/v1/organizations/${organizationId}/imports`, accessToken));
       setError("");
@@ -189,7 +306,7 @@ function Imports({ accessToken }: { accessToken: string }) {
       {error && <p role="alert">{error}</p>}
       {!canImport && organizationId && <p>Only Administrators and Building Managers can import.</p>}
       {canImport && <form onSubmit={uploadPreview}><input aria-label="Consumption CSV" type="file" accept=".csv,text/csv" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /><button disabled={busy || !file || !buildingId}>Preview import</button></form>}
-      {preview && <section><h3>Import preview</h3><p>{preview.total_rows} rows: {preview.valid_rows} valid, {preview.invalid_rows} invalid, {preview.duplicate_rows} duplicate</p><table><thead><tr><th>Row</th><th>Data</th><th>Status</th></tr></thead><tbody>{preview.rows.map((row: any) => <tr key={row.row_number}><td>{row.row_number}</td><td>{Object.values(row.raw).join(", ")}</td><td>{row.valid ? "Valid" : row.errors.join("; ") || "Duplicate"}</td></tr>)}</tbody></table>{preview.can_commit && <button onClick={() => void commitPreview()} disabled={busy}>Confirm import</button>}</section>}
+      {preview && <section><h3>Import preview</h3><p>{preview.total_rows} rows: {preview.valid_rows} valid, {preview.invalid_rows} invalid, {preview.duplicate_rows} duplicate</p><table><thead><tr><th>Row</th><th>Data</th><th>Status</th></tr></thead><tbody>{preview.rows.map((row: any) => <tr key={row.row_number}><td>{row.row_number}</td><td>{Object.values(row.raw).join(", ")}</td><td>{row.valid ? "Valid" : row.errors.join("; ") || "Duplicate"}</td></tr>)}</tbody></table>{preview.invalid_rows > 0 && <label><input type="checkbox" checked={acknowledgeInvalid} onChange={(event) => setAcknowledgeInvalid(event.target.checked)} /> Acknowledge invalid rows and import valid rows only</label>}{preview.can_commit && <button onClick={() => void commitPreview()} disabled={busy || (preview.invalid_rows > 0 && !acknowledgeInvalid)}>Confirm import</button>}</section>}
       <h3>Import history</h3>{history.length === 0 ? <p>No imports yet.</p> : <ul>{history.map((item) => <li key={item.id}>{item.filename} — {item.status} — {item.imported_count} imported</li>)}</ul>}
     </section>
   );
@@ -309,7 +426,7 @@ function Buildings({ accessToken }: { accessToken: string }) {
           <input name="city" aria-label="City" required />
           <input name="postal_code" aria-label="Postal code" required />
           <input name="country" aria-label="Country" required />
-          <select name="building_type" aria-label="Building type" required>{["OFFICE","RESIDENTIAL","RETAIL","INDUSTRIAL","HOSPITALITY","EDUCATIONAL","HEALTHCARE","MIXED_USE","OTHER"].map((type) => <option key={type}>{type}</option>)}</select>
+          <select name="building_type" aria-label="Building type" required>{["OFFICE", "RESIDENTIAL", "RETAIL", "INDUSTRIAL", "HOSPITALITY", "EDUCATIONAL", "HEALTHCARE", "MIXED_USE", "OTHER"].map((type) => <option key={type}>{type}</option>)}</select>
           <input name="surface_area_m2" aria-label="Surface area m2" type="number" min="0.01" step="0.01" />
           <input name="construction_year" aria-label="Construction year" type="number" min="1000" max="2100" />
           <input name="occupancy" aria-label="Occupancy" type="number" min="0" />
@@ -323,7 +440,7 @@ function Buildings({ accessToken }: { accessToken: string }) {
             <input name="city" aria-label="Edit city" defaultValue={selected.city} required />
             <input name="postal_code" aria-label="Edit postal code" defaultValue={selected.postal_code} required />
             <input name="country" aria-label="Edit country" defaultValue={selected.country} required />
-            <select name="building_type" aria-label="Edit building type" defaultValue={selected.building_type}>{["OFFICE","RESIDENTIAL","RETAIL","INDUSTRIAL","HOSPITALITY","EDUCATIONAL","HEALTHCARE","MIXED_USE","OTHER"].map((type) => <option key={type}>{type}</option>)}</select>
+            <select name="building_type" aria-label="Edit building type" defaultValue={selected.building_type}>{["OFFICE", "RESIDENTIAL", "RETAIL", "INDUSTRIAL", "HOSPITALITY", "EDUCATIONAL", "HEALTHCARE", "MIXED_USE", "OTHER"].map((type) => <option key={type}>{type}</option>)}</select>
             <textarea name="description" aria-label="Edit description" defaultValue={selected.description ?? ""} />
             <button>Save building</button>
           </form>

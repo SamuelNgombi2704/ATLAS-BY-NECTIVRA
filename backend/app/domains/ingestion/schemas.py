@@ -39,6 +39,10 @@ class ImportSummary(BaseModel):
     invalid_count: int
 
 
+class CommitRequest(BaseModel):
+    acknowledge_invalid_rows: bool = False
+
+
 class ImportResponse(BaseModel):
     id: UUID
     organization_id: UUID

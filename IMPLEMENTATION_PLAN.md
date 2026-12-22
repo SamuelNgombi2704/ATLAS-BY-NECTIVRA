@@ -106,6 +106,7 @@ Acceptance criteria:
 2. **Identity and multi-tenancy:** organizations, memberships, authentication, roles, tenant isolation.
 3. **Buildings:** organization-scoped building CRUD, archive, search/filter and role permissions.
 4. **Ingestion:** staged CSV preview/commit, duplicate detection, normalization, import history and summary — **Implemented — awaiting formal acceptance and additional verification.**
+   Acceptance status: **OPEN**; expanded PostgreSQL coverage is implemented, but focused frontend import-state coverage and formal review remain incomplete.
 5. **Analytics:** database-backed aggregates, dashboard KPIs, filters, trends and building comparisons.
 6. **Intelligence:** reproducible baseline/anomaly detectors, explanations, severity, persistence and recommendations.
 7. **Operations:** alert lifecycle, assignments, comments, corrective actions and audit history.

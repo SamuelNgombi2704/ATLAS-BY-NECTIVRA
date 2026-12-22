@@ -25,6 +25,8 @@ The following acceptance tests remain explicit follow-up work:
 
 No stable release or tag should imply Milestone 4 acceptance.
 
+Milestone 4 acceptance status: **OPEN** pending focused frontend import-state tests and remaining acceptance verification documentation. Expanded backend PostgreSQL boundaries and authorization tests execute, but this milestone is not formally accepted.
+
 Stable-release gates are documented in [docs/RELEASE_POLICY.md](docs/RELEASE_POLICY.md).
 
 ## Local development

@@ -22,3 +22,7 @@ Timestamps are parsed as ISO 8601 or documented `%Y/%m/%d %H:%M:%S` and `%Y-%m-%
 Duplicates are identified by `(organization_id, building_id, measurement_type, UTC timestamp, numeric value, canonical unit)`. A row duplicated in the CSV or already persisted is reported as duplicate. Repeated commit is not an additional insert.
 
 Uploads are limited to 5 MiB and 5,000 data rows. Invalid rows are reported without silent discard.
+
+## Partial imports
+
+If an import contains valid and invalid rows, preview retains both sets. The commit endpoint only inserts rows marked valid and requires `acknowledge_invalid_rows: true` when the preview has invalid rows. Duplicate rows are rejected/not inserted and remain inspectable in preview. The import summary reports valid/imported, invalid and duplicate counts. Repeated commit returns the persisted committed summary and does not create duplicate readings.

@@ -18,3 +18,4 @@ Status: **Implemented — awaiting formal acceptance and additional verification
 - Added CSV template and canonical electricity/water/temperature units.
 
 This entry records implementation only. It does not indicate acceptance or release readiness.
+Acceptance status: **OPEN**; focused frontend import-state coverage and remaining formal acceptance review are incomplete.

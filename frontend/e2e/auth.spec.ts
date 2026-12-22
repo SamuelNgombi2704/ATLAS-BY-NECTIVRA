@@ -45,8 +45,25 @@ test("protected routes redirect unauthenticated users", async ({ page }) => {
 
 test("login page renders", async ({ page }) => {
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Nectivra Atlas" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("registration page has Atlas styling and responsive desktop layout", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/register");
+  await expect(page.getByRole("heading", { name: "Register" })).toBeVisible();
+  const storyBackground = await page.locator(".auth-story").evaluate((element) => getComputedStyle(element).backgroundColor);
+  const inputBorder = await page.getByLabel("Email").evaluate((element) => getComputedStyle(element).borderTopWidth);
+  expect(storyBackground).not.toBe("rgba(0, 0, 0, 0)");
+  expect(inputBorder).not.toBe("0px");
+});
+
+test("registration page has mobile layout", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/register");
+  await expect(page.getByRole("heading", { name: "Register" })).toBeVisible();
+  const mainWidth = await page.locator("main").evaluate((element) => element.getBoundingClientRect().width);
+  expect(mainWidth).toBeLessThanOrEqual(390);
 });
 
 test("test user switches between administrator and analyst organizations", async ({ page, request }) => {

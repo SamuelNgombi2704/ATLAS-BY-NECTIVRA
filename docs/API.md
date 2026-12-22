@@ -42,3 +42,4 @@ List supports `page`, `page_size`, `search`, `building_type`, and `include_archi
 - `GET /api/v1/organizations/{organization_id}/imports/{import_id}`
 
 Preview is multipart with `building_id` and `file`. It persists an import batch and row preview but never consumption readings. Commit uses the persisted preview and cannot accept replacement row data from the client.
+Commit request body is `{"acknowledge_invalid_rows": true|false}`. If previewed invalid rows exist, commit requires explicit acknowledgement.

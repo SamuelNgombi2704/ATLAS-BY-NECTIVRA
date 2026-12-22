@@ -5,8 +5,9 @@ import uuid
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -21,6 +22,7 @@ from app.domains.ingestion.models import (
     MeasurementType,
 )
 from app.domains.ingestion.schemas import (
+    CommitRequest,
     ImportPreviewResponse,
     ImportResponse,
     ImportSummary,
@@ -29,6 +31,7 @@ from app.domains.ingestion.schemas import (
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 5000
+csv.field_size_limit(MAX_FILE_BYTES)
 REQUIRED_COLUMNS = {"timestamp", "building_id", "metric_type", "value", "unit"}
 MANAGE = {OrganizationRole.ADMINISTRATOR, OrganizationRole.BUILDING_MANAGER}
 UNITS = {
@@ -77,6 +80,8 @@ async def preview_import(
     context: tuple[Organization, Membership] = Depends(require_organization(MANAGE)),
     db: Session = Depends(get_db),
 ) -> ImportPreviewResponse:
+    if file.content_type not in (None, "", "text/csv", "application/vnd.ms-excel"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported file type")
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="A .csv file is required"
@@ -97,7 +102,20 @@ async def preview_import(
         dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;")
     except csv.Error:
         dialect = csv.excel
-    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
+    try:
+        list(csv.reader(io.StringIO(text), dialect=dialect, strict=True))
+    except csv.Error as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Malformed CSV",
+        ) from exc
+    try:
+        reader = csv.DictReader(io.StringIO(text), dialect=dialect, strict=True)
+    except csv.Error as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Malformed CSV",
+        ) from exc
     if reader.fieldnames is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="CSV header is required"
@@ -271,13 +289,17 @@ async def preview_import(
 def commit_import(
     organization_id: uuid.UUID,
     import_id: uuid.UUID,
+    request: CommitRequest | None = Body(default=None),
     context: tuple[Organization, Membership] = Depends(require_organization(MANAGE)),
     db: Session = Depends(get_db),
 ) -> ImportSummary:
     import_batch = db.scalar(
-        select(ImportBatch).where(
-            ImportBatch.id == import_id, ImportBatch.organization_id == context[0].id
+        select(ImportBatch)
+        .where(
+            ImportBatch.id == import_id,
+            ImportBatch.organization_id == context[0].id,
         )
+        .with_for_update()
     )
     if import_batch is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Import not found")
@@ -288,6 +310,11 @@ def commit_import(
             imported_count=import_batch.imported_count,
             duplicate_count=import_batch.duplicate_count,
             invalid_count=import_batch.invalid_count,
+        )
+    if import_batch.invalid_count and (request is None or not request.acknowledge_invalid_rows):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Invalid rows require explicit acknowledgement",
         )
     rows = db.scalars(
         select(ImportPreviewRow).where(
@@ -325,9 +352,32 @@ def commit_import(
         import_batch.imported_count = imported
         import_batch.committed_at = datetime.now(timezone.utc)
         db.commit()
+    except IntegrityError:
+        db.rollback()
+        committed = db.scalar(
+            select(ImportBatch).where(
+                ImportBatch.id == import_id,
+                ImportBatch.organization_id == context[0].id,
+            )
+        )
+        if committed is not None and committed.status == ImportStatus.COMMITTED:
+            return ImportSummary(
+                import_id=committed.id,
+                status=committed.status,
+                imported_count=committed.imported_count,
+                duplicate_count=committed.duplicate_count,
+                invalid_count=committed.invalid_count,
+            )
+        if committed is not None:
+            committed.status = ImportStatus.FAILED
+            db.commit()
+        raise
     except Exception:
         db.rollback()
-        import_batch.status = ImportStatus.FAILED
+        failed = db.scalar(select(ImportBatch).where(ImportBatch.id == import_id))
+        if failed is not None:
+            failed.status = ImportStatus.FAILED
+            db.commit()
         db.commit()
         raise
     return ImportSummary(
