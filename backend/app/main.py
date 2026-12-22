@@ -4,6 +4,7 @@ from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal
+from app.domains.analytics.router import analytics_router
 from app.domains.buildings.router import building_router
 from app.domains.identity.router import (
     auth_router,
@@ -28,6 +29,7 @@ app.include_router(organization_router)
 app.include_router(membership_router)
 app.include_router(building_router)
 app.include_router(ingestion_router)
+app.include_router(analytics_router)
 
 
 @app.get("/health")

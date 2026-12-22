@@ -96,3 +96,32 @@ docker compose ps                         # postgres (healthy), backend (healthy
 curl.exe http://localhost:8000/health           # {"status":"ok"} [200]
 curl.exe http://localhost:8000/health/database  # {"status":"ok"} [200]
 ```
+
+## Milestone 5.1 — Analytics backend foundation
+
+Status: **READY FOR ACCEPTANCE** (foundation modules and index migration only; endpoints and frontend UI belong to Milestones 5.2–5.6).
+
+- **Domain modules** (`backend/app/domains/analytics/`):
+  - `schemas.py`: `TrendPeriod`, `MetricStatus`, `AggregationMethod`, canonical unit/aggregation maps (`kWh` / `m³` / `°C`, `SUM` / `SUM` / `AVG`), span limits, and validated models (`AnalyticsWindow`, `ComparisonWindow`, `MetricAggregate`, `PeriodBucket`, `IngestionQualitySummary`).
+  - `repository.py`: parameterized PostgreSQL aggregation queries (`query_metric_aggregates`, `query_period_buckets` with `generate_series` + `LEFT JOIN`, `query_conflicting_timestamp_count`, `query_ingestion_quality`, `building_exists_in_org`). Uses `CAST(:measurement_type AS measurement_type)` for psycopg v3 enum typing and computes bucket boundaries in UTC `timestamp without time zone` space so PostgreSQL server timezone/DST cannot shift buckets.
+  - `service.py`: UTC parsing, half-open `[from, to)` default 30-day window ending at `start_of_tomorrow_utc`, comparison-window validation, building ownership verification, exact `Decimal` quantization (6dp additive/min/max, 2dp temperature average), missing vs. zero vs. incomplete bucket classification, and conflict counting.
+  - `router.py`: shared `analytics_router` shell (`/api/v1/organizations/{organization_id}/analytics`), `ANALYTICS_ROLES` (`ADMINISTRATOR`, `BUILDING_MANAGER`, `ANALYST`, `VIEWER`), `require_analytics_access`, and `map_analytics_errors` (`400` validation / `404` missing or cross-tenant building). No analytics HTTP endpoints are registered in Milestone 5.1.
+- **Database migration**: `20241201_0006_analytics_index.py` (revision `202412010006`, revises `202412010005`) adds composite index `ix_consumption_readings_org_metric_time` on `consumption_readings (organization_id, measurement_type, timestamp)`. Verified upgrade, downgrade, and re-upgrade against PostgreSQL.
+- **Conflict & boundary rules**:
+  - Conflicting rows sharing `(building_id, measurement_type, timestamp)` with differing `value` are all included in aggregates and counted separately via `count_conflicting_timestamps`.
+  - Temperature is never summed (`sum_value` is always `None`).
+  - Missing periods emit `is_missing=True` and `value=None`; measured zero emits `is_missing=False` and `Decimal("0.000000")`; current/partial buckets emit `is_incomplete=True`.
+  - `include_archived=True` is the default across foundation queries; `ingestion_quality` filters `import_batches.created_at` to `[from, to)`.
+
+Run the Milestone 5.1 PostgreSQL foundation suite:
+
+```powershell
+cd backend
+$env:TEST_DATABASE_URL="postgresql+psycopg://nectivra:change-me@localhost:55432/nectivra_atlas"
+.venv\Scripts\python.exe -m pytest tests/test_analytics_foundation_postgres.py -v
+.venv\Scripts\python.exe -m pytest -v
+.venv\Scripts\python.exe -m ruff check .
+.venv\Scripts\python.exe -m mypy app
+```
+
+Verified results: `22 passed, 1 warning` (5 new analytics foundation tests + 17 regression tests), Ruff clean, strict `mypy` clean (25 source files).

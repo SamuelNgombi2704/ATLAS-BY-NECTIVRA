@@ -1,0 +1,57 @@
+"""Consumption analytics domain foundation (Milestone 5.1)."""
+
+from app.domains.analytics.router import ANALYTICS_ROLES, analytics_router, require_analytics_access
+from app.domains.analytics.schemas import (
+    AGGREGATION_METHODS,
+    CANONICAL_UNITS,
+    AdditiveOverviewMetric,
+    AggregationMethod,
+    AnalyticsOverviewResponse,
+    AnalyticsWindow,
+    ComparisonWindow,
+    IngestionQualitySummary,
+    MetricAggregate,
+    MetricStatus,
+    PeriodBucket,
+    TemperatureOverviewMetric,
+    TrendPeriod,
+)
+from app.domains.analytics.service import (
+    AnalyticsValidationError,
+    BuildingNotFoundError,
+    aggregate_metrics,
+    count_conflicting_timestamps,
+    fetch_ingestion_quality,
+    fetch_period_buckets,
+    get_consumption_overview,
+    resolve_comparison_window,
+    resolve_window,
+)
+
+__all__ = [
+    "AGGREGATION_METHODS",
+    "ANALYTICS_ROLES",
+    "CANONICAL_UNITS",
+    "AdditiveOverviewMetric",
+    "AggregationMethod",
+    "AnalyticsOverviewResponse",
+    "AnalyticsValidationError",
+    "AnalyticsWindow",
+    "BuildingNotFoundError",
+    "ComparisonWindow",
+    "IngestionQualitySummary",
+    "MetricAggregate",
+    "MetricStatus",
+    "PeriodBucket",
+    "TemperatureOverviewMetric",
+    "TrendPeriod",
+    "aggregate_metrics",
+    "analytics_router",
+    "count_conflicting_timestamps",
+    "fetch_ingestion_quality",
+    "fetch_period_buckets",
+    "get_consumption_overview",
+    "require_analytics_access",
+    "resolve_comparison_window",
+    "resolve_window",
+]
