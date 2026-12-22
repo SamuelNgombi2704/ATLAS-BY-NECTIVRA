@@ -216,3 +216,30 @@ test("administrator registers and views a building", async ({ page }) => {
   await page.getByRole("button", { name: "Create building" }).click();
   await expect(page.getByRole("button", { name: "Atlas E2E Building" })).toBeVisible();
 });
+
+test("captures Atlas desktop and mobile visual review screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/login");
+  await page.screenshot({ path: "test-results/atlas-login-desktop.png", fullPage: true });
+  await page.goto("/register");
+  await page.screenshot({ path: "test-results/atlas-register-desktop.png", fullPage: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/login");
+  await page.screenshot({ path: "test-results/atlas-login-mobile.png", fullPage: true });
+  await page.goto("/register");
+  await page.screenshot({ path: "test-results/atlas-register-mobile.png", fullPage: true });
+
+  const fixture = provision(true);
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(fixture.switch_email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/organizations$/);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.screenshot({ path: "test-results/atlas-organizations-desktop.png", fullPage: true });
+  await page.getByRole("link", { name: "Buildings" }).click();
+  await page.screenshot({ path: "test-results/atlas-buildings-desktop.png", fullPage: true });
+  await page.getByRole("link", { name: "Consumption / Imports" }).click();
+  await page.screenshot({ path: "test-results/atlas-imports-desktop.png", fullPage: true });
+});
