@@ -52,9 +52,9 @@ test("registration page has Atlas styling and responsive desktop layout", async 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/register");
   await expect(page.getByRole("heading", { name: "Register" })).toBeVisible();
-  const storyBackground = await page.locator(".auth-story").evaluate((element) => getComputedStyle(element).backgroundColor);
+  const authPageBackground = await page.locator(".auth-page").evaluate((element) => getComputedStyle(element).backgroundColor);
   const inputBorder = await page.getByLabel("Email").evaluate((element) => getComputedStyle(element).borderTopWidth);
-  expect(storyBackground).not.toBe("rgba(0, 0, 0, 0)");
+  expect(authPageBackground).not.toBe("rgba(0, 0, 0, 0)");
   expect(inputBorder).not.toBe("0px");
 });
 
@@ -204,7 +204,7 @@ test("administrator registers and views a building", async ({ page }) => {
   await expect(page).toHaveURL(/\/organizations$/);
   await page.getByRole("link", { name: "Buildings" }).click();
   await page.getByLabel("Building organization").selectOption(fixture.org_a_id);
-  await page.getByRole("button", { name: "Register building" }).click();
+  await page.getByRole("button", { name: "Add building" }).click();
   await page.getByLabel("Building name").fill("Atlas E2E Building");
   await page.getByLabel("Address", { exact: true }).fill("10 Atlas Street");
   await page.getByLabel("City").fill("Paris");

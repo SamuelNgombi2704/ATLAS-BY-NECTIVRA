@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom";
-import { AtlasLogo, Button, Field, Input } from "./components/ui";
+import { AtlasLogo, Button, Field, Input, PageHeader } from "./components/ui";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
@@ -409,16 +409,38 @@ function Buildings({ accessToken }: { accessToken: string }) {
 
   const canManage = role === "ADMINISTRATOR" || role === "BUILDING_MANAGER";
   return (
-    <section>
-      <h2>Buildings</h2>
-      <label>Organization <select aria-label="Building organization" value={organizationId} onChange={(event) => { setOrganizationId(event.target.value); setSelected(null); }}><option value="">Select organization</option>{organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}</select></label>
+    <div className="product-page">
+      <PageHeader eyebrow="Portfolio" title="Buildings" subtitle="Manage the buildings in this organization." actions={canManage && organizationId ? <Button onClick={() => setShowCreate((value) => !value)}>Add building</Button> : null} />
+      <div className="toolbar">
+        <select className="compact-select" aria-label="Building organization" value={organizationId} onChange={(event) => { setOrganizationId(event.target.value); setSelected(null); }}>
+          <option value="">Select organization</option>
+          {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+        </select>
+        <input className="search-input" aria-label="Search buildings" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search" />
+      </div>
       {organizationId && <>
-        <input aria-label="Search buildings" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search buildings" />
-        {canManage && <button onClick={() => setShowCreate((value) => !value)}>Register building</button>}
         {error && <p role="alert">{error}</p>}
         {loading && <p>Loading buildings...</p>}
-        {!loading && buildings.length === 0 && <p>No buildings match this organization.</p>}
-        <div>{buildings.map((building) => <article key={building.id}><button onClick={() => setSelected(building)}>{building.name}</button><p>{building.city}, {building.country}</p></article>)}</div>
+        {!loading && buildings.length === 0 && <div className="empty-state"><strong>No buildings</strong><span>Add the first building to this organization.</span>{canManage && <Button onClick={() => setShowCreate(true)}>Add building</Button>}</div>}
+        {buildings.length > 0 && (
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead><tr><th>Building</th><th>Location</th><th>Type</th><th>Area</th><th>Status</th><th /></tr></thead>
+              <tbody>
+                {buildings.map((building) => (
+                  <tr key={building.id}>
+                    <td><button className="table-primary" onClick={() => setSelected(building)}>{building.name}</button></td>
+                    <td>{building.city}, {building.country}</td>
+                    <td>{building.building_type}</td>
+                    <td>{building.surface_area_m2 ? `${building.surface_area_m2} m²` : "—"}</td>
+                    <td><span className={`status ${building.archived_at ? "status-muted" : "status-active"}`}>{building.archived_at ? "Archived" : "Active"}</span></td>
+                    <td>{canManage && <button className="table-action" onClick={() => setSelected(building)}>Open</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         {showCreate && <form onSubmit={createBuilding}>
           <input name="name" aria-label="Building name" required />
           <input name="address_line1" aria-label="Address" required />
@@ -431,9 +453,9 @@ function Buildings({ accessToken }: { accessToken: string }) {
           <input name="construction_year" aria-label="Construction year" type="number" min="1000" max="2100" />
           <input name="occupancy" aria-label="Occupancy" type="number" min="0" />
           <textarea name="description" aria-label="Description" />
-          <button>Create building</button>
+          <Button type="submit">Create building</Button>
         </form>}
-        {selected && <section><h3>{selected.name}</h3><p>{selected.address_line1}, {selected.city} {selected.postal_code}, {selected.country}</p><p>{selected.building_type}</p>{canManage && <><button onClick={() => setEditing((value) => !value)}>Edit</button><button onClick={() => void archiveBuilding(selected.id)}>Archive</button></>}{
+        {selected && <section className="detail-panel"><h3>{selected.name}</h3><p>{selected.address_line1}, {selected.city} {selected.postal_code}, {selected.country}</p><p>{selected.building_type}</p>{canManage && <><Button variant="secondary" onClick={() => setEditing((value) => !value)}>Edit</Button><Button variant="danger" onClick={() => void archiveBuilding(selected.id)}>Archive</Button></>}{
           editing && <form onSubmit={updateBuilding}>
             <input name="name" aria-label="Edit building name" defaultValue={selected.name} required />
             <input name="address_line1" aria-label="Edit address" defaultValue={selected.address_line1} required />
@@ -442,11 +464,11 @@ function Buildings({ accessToken }: { accessToken: string }) {
             <input name="country" aria-label="Edit country" defaultValue={selected.country} required />
             <select name="building_type" aria-label="Edit building type" defaultValue={selected.building_type}>{["OFFICE", "RESIDENTIAL", "RETAIL", "INDUSTRIAL", "HOSPITALITY", "EDUCATIONAL", "HEALTHCARE", "MIXED_USE", "OTHER"].map((type) => <option key={type}>{type}</option>)}</select>
             <textarea name="description" aria-label="Edit description" defaultValue={selected.description ?? ""} />
-            <button>Save building</button>
+            <Button type="submit">Save building</Button>
           </form>
         }</section>}
       </>}
-    </section>
+    </div>
   );
 }
 
@@ -476,7 +498,45 @@ function Organizations({ accessToken }: { accessToken: string }) {
       setCreateError(cause instanceof Error ? cause.message : "Unable to create organization");
     }
   }
-  return <section><h2>Organizations</h2><button onClick={() => void load()}>Refresh</button><select aria-label="Organization" value={selected} onChange={(event) => setSelected(event.target.value)}><option value="">Select</option>{organizations.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select><form onSubmit={createOrganization}><input name="name" aria-label="Organization name" required /><input name="slug" aria-label="Organization slug" required /><input name="description" aria-label="Organization description" /><button>Create organization</button></form>{createError && <p role="alert">{createError}</p>}<h2>Organization dashboard</h2>{selected && <OrganizationSettings accessToken={accessToken} organizationId={selected} />}</section>;
+  return (
+    <div className="product-page">
+      <PageHeader eyebrow="Workspace" title="Organizations" subtitle="Choose or create an organization." actions={<Button variant="secondary" onClick={() => void load()}>Refresh</Button>} />
+      {organizations.length === 0 ? (
+        <div className="onboarding">
+          <div className="onboarding-steps"><span className="active">1</span><i /><span>2</span><i /><span>3</span></div>
+          <h2>Create your organization</h2>
+          <p>An organization is the workspace for your buildings and consumption data.</p>
+          <form onSubmit={createOrganization}>
+            <Field label="Organization name"><Input name="name" aria-label="Organization name" required /></Field>
+            <Field label="Slug"><Input name="slug" aria-label="Organization slug" required /></Field>
+            <Field label="Description"><Input name="description" aria-label="Organization description" /></Field>
+            {createError && <p role="alert">{createError}</p>}
+            <Button type="submit">Create organization</Button>
+          </form>
+        </div>
+      ) : (
+        <>
+          <div className="toolbar">
+            <select className="compact-select" aria-label="Organization" value={selected} onChange={(event) => setSelected(event.target.value)}>
+              <option value="">Select organization</option>
+              {organizations.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select>
+          </div>
+          <details className="create-organization">
+            <summary>Create organization</summary>
+            <form onSubmit={createOrganization}>
+              <Field label="Organization name"><Input name="name" aria-label="Organization name" required /></Field>
+              <Field label="Slug"><Input name="slug" aria-label="Organization slug" required /></Field>
+              <Field label="Description"><Input name="description" aria-label="Organization description" /></Field>
+              {createError && <p role="alert">{createError}</p>}
+              <Button type="submit">Create organization</Button>
+            </form>
+          </details>
+          {selected && <OrganizationSettings accessToken={accessToken} organizationId={selected} />}
+        </>
+      )}
+    </div>
+  );
 }
 
 function OrganizationSettings({ accessToken, organizationId }: { accessToken: string; organizationId: string }) {
