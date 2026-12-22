@@ -231,6 +231,8 @@ export function Imports({ accessToken }: { accessToken: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [acknowledgeInvalid, setAcknowledgeInvalid] = useState(false);
@@ -245,8 +247,38 @@ export function Imports({ accessToken }: { accessToken: string }) {
     setBuildingId("");
     void api(`/api/v1/organizations/${organizationId}`, accessToken).then((details) => setRole(details.role)).catch((cause) => setError(String(cause)));
     void api(`/api/v1/organizations/${organizationId}/buildings?page_size=100`, accessToken).then((page) => setBuildings(page.items)).catch((cause) => setError(String(cause)));
-    void api(`/api/v1/organizations/${organizationId}/imports`, accessToken).then(setHistory).catch(() => setHistory([]));
+    setHistoryLoading(true);
+    setHistoryError("");
+    void api(`/api/v1/organizations/${organizationId}/imports`, accessToken)
+      .then(setHistory)
+      .catch((cause) => setHistoryError(cause instanceof Error ? cause.message : "Unable to load history"))
+      .finally(() => setHistoryLoading(false));
   }, [accessToken, organizationId]);
+
+  function selectFile(selected: File | undefined) {
+    setError("");
+    setPreview(null);
+    if (!selected) {
+      setFile(null);
+      return;
+    }
+    if (!selected.name.toLowerCase().endsWith(".csv")) {
+      setFile(null);
+      setError("Choose a CSV file.");
+      return;
+    }
+    if (selected.size === 0) {
+      setFile(null);
+      setError("The selected CSV file is empty.");
+      return;
+    }
+    if (selected.size > 5 * 1024 * 1024) {
+      setFile(null);
+      setError("CSV files must be 5 MiB or smaller.");
+      return;
+    }
+    setFile(selected);
+  }
 
   async function uploadPreview(event: FormEvent) {
     event.preventDefault();
@@ -305,9 +337,10 @@ export function Imports({ accessToken }: { accessToken: string }) {
       {organizationId && <a href="/consumption-template.csv" download>Download CSV template</a>}
       {error && <p role="alert">{error}</p>}
       {!canImport && organizationId && <p>Only Administrators and Building Managers can import.</p>}
-      {canImport && <form onSubmit={uploadPreview}><input aria-label="Consumption CSV" type="file" accept=".csv,text/csv" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /><button disabled={busy || !file || !buildingId}>Preview import</button></form>}
+      {canImport && <form onSubmit={uploadPreview}><input aria-label="Consumption CSV" type="file" accept=".csv,text/csv" onChange={(event) => selectFile(event.target.files?.[0])} /><button disabled={busy || !file || !buildingId}>Preview import</button></form>}
       {preview && <section><h3>Import preview</h3><p>{preview.total_rows} rows: {preview.valid_rows} valid, {preview.invalid_rows} invalid, {preview.duplicate_rows} duplicate</p><table><thead><tr><th>Row</th><th>Data</th><th>Status</th></tr></thead><tbody>{preview.rows.map((row: any) => <tr key={row.row_number}><td>{row.row_number}</td><td>{Object.values(row.raw).join(", ")}</td><td>{row.valid ? "Valid" : row.errors.join("; ") || "Duplicate"}</td></tr>)}</tbody></table>{preview.invalid_rows > 0 && <label><input type="checkbox" checked={acknowledgeInvalid} onChange={(event) => setAcknowledgeInvalid(event.target.checked)} /> Acknowledge invalid rows and import valid rows only</label>}{preview.can_commit && <button onClick={() => void commitPreview()} disabled={busy || (preview.invalid_rows > 0 && !acknowledgeInvalid)}>Confirm import</button>}</section>}
-      <h3>Import history</h3>{history.length === 0 ? <p>No imports yet.</p> : <ul>{history.map((item) => <li key={item.id}>{item.filename} — {item.status} — {item.imported_count} imported</li>)}</ul>}
+      <h3>Import history</h3>
+      {historyLoading ? <p>Loading import history...</p> : historyError ? <p role="alert">{historyError}</p> : history.length === 0 ? <p>No imports yet.</p> : <ul>{history.map((item) => <li key={item.id}>{item.filename} — {item.status} — {item.imported_count} imported</li>)}</ul>}
     </section>
   );
 }

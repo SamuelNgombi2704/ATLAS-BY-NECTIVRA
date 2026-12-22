@@ -58,3 +58,9 @@ PostgreSQL tests cover building CRUD/archive/filtering, positive-number and year
 
 PostgreSQL tests cover preview non-persistence, valid commit, duplicates and repeated commit behavior. Additional upload, malformed timestamp/unit, negative value, cross-tenant, role and rollback cases should run before acceptance.
 Acceptance verification status: **OPEN**. Expanded PostgreSQL coverage now executes malformed/missing/empty CSV, unsupported values/types/units, exact file and row boundaries, tenant/role, replay, partial acknowledgement and duplicate constraints. Frontend focused Vitest coverage remains limited to the template/application shell rather than isolated import preview/error/empty/history states.
+
+Milestone 4 frontend verification update:
+
+- Vitest now executes file-type, empty-file and 5 MiB client-side validation, plus import-history loading coverage.
+- Playwright executes a real-backend preview/commit import journey.
+- Remaining focused coverage: preview valid/invalid/duplicate/empty states, commit success/failure/repeat, API error states, role matrix in the interface, and isolated import-history success/error/organization-isolation states.
