@@ -106,7 +106,7 @@ function Login({ setAccessToken, setUser }: { setAccessToken: (token: string) =>
             <Field label="Password">
               <div className="password-field">
                 <Input name="password" type={showPassword ? "text" : "password"} aria-label="Password" placeholder="Enter your password" required />
-                <button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                <button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Conceal" : "Reveal"}>
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
@@ -165,7 +165,7 @@ function Register({ setAccessToken, setUser }: { setAccessToken: (token: string)
             <Field label="Password" hint="Use at least 12 characters">
               <div className="password-field">
                 <Input name="password" type={showPassword ? "text" : "password"} aria-label="Password" minLength={12} placeholder="Create a secure password" required />
-                <button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                <button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Conceal" : "Reveal"}>
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
